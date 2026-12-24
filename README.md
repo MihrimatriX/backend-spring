@@ -24,7 +24,7 @@ Geliştirme profili bellek içi H2 ile açılır ve örnek veriyi kendisi yükle
 | `/h2-console` | H2 konsolu (JDBC URL `jdbc:h2:mem:testdb`, kullanıcı `sa`, şifre boş) |
 | `/actuator/health` | Sağlık durumu |
 
-Hazır hesaplar: `admin@example.com` / `admin123` (yönetici), `user1@example.com` / `user123` (müşteri).
+Hazır hesaplar (yalnızca `dev` ve `docker` profillerinde): `admin@example.com` / `admin123` (yönetici), `user1@example.com` / `user123` (müşteri).
 
 PostgreSQL, Redis ve RabbitMQ ile tam yığın için kök dizinde `docker compose up --build -d` çalıştırın. Host portlarını değiştirmek isterseniz `.env.example` dosyasını `.env` olarak kopyalayın.
 
@@ -52,11 +52,14 @@ Profil `SPRING_PROFILES_ACTIVE` ile seçilir: `dev` (varsayılan), `docker` veya
 
 | Değişken | Ne için | Varsayılan |
 |---|---|---|
-| `JWT_SECRET` | Token imzalama anahtarı; üretimde değiştirin | geliştirme anahtarı |
+| `JWT_SECRET` | Token imzalama anahtarı; `prod` boş veya depodaki örnek anahtarla açılmaz | geliştirme anahtarı |
 | `ALLOWED_ORIGINS` | CORS'a izin verilen ön yüz adresleri | `localhost:3000`, `:5173`, `:8080` |
-| `ADMIN_EMAILS` | Yönetici rolü alacak e-postalar | `admin@example.com,manager@shop.demo` |
+| `ADMIN_EMAILS` | Yönetici rolü alacak e-postalar (hesap doğrulanmışsa) | `admin@example.com,manager@shop.demo`; `prod`'da boş |
+| `ADMIN_PASSWORD` | Doluysa `ADMIN_EMAILS` hesapları açılışta bu şifreyle oluşturulur (en az 12 karakter); var olan doğrulanmış hesaba dokunmaz | |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | Nginx gibi bir ters vekil arkasında `native` yapın; yoksa istek sınırı tüm kullanıcıları tek IP sayar | `none` |
 | `RATE_LIMIT` | IP başına dakikalık istek sınırı (0 kapatır) | `300` |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL bağlantısı (`prod`) | |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL bağlantısı (`prod`; `DB_PASSWORD` zorunlu) | |
+| `RABBITMQ_HOST`, `MESSAGING_ENABLED` | `prod` RabbitMQ bekler; kullanmıyorsanız `MESSAGING_ENABLED=false` | `localhost`, `true` |
 
 ## Test
 
@@ -64,7 +67,7 @@ Profil `SPRING_PROFILES_ACTIVE` ile seçilir: `dev` (varsayılan), `docker` veya
 ./mvnw test
 ```
 
-Birim, controller ve sipariş akışı entegrasyon testlerini çalıştırır. Uygulama açıkken sözleşme uyumunu da kontrol edebilirsiniz:
+Birim, controller, hesap güvenliği ve sipariş akışı entegrasyon testlerini H2 üzerinde çalıştırır. Göçler ve `prod` ayarları, PostgreSQL, Redis ve RabbitMQ açıkken `scripts/boot-check.sh` ile sınanır; CI ikisini de her PR'da çalıştırır. Uygulama açıkken sözleşme uyumunu da kontrol edebilirsiniz:
 
 ```bash
 node scripts/contract-smoke.mjs run http://127.0.0.1:8081 out-spring.json

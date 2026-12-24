@@ -101,7 +101,7 @@ cd backend-spring
             <p>Konsolda <code>Started EcommerceBackendApplication</code> satırı göründüğünde API <code>http://127.0.0.1:8081</code> adresinde dinliyordur. Swagger arayüzü <code>/swagger-ui.html</code>, H2 konsolu <code>/h2-console</code> altında açılır.</p>
           </li>
           <li>
-            <p>Hazır hesaplardan biriyle giriş yapın:</p>
+            <p>Hazır hesaplardan biriyle giriş yapın (<code>prod</code> profilinde oluşturulmazlar):</p>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>E-posta</th><th>Şifre</th><th>Rol</th></tr></thead>
@@ -247,9 +247,10 @@ src/main/resources/db/migration/   Flyway göçleri (V1–V15)</pre>
           <table>
             <thead><tr><th>Değişken</th><th>Ne için</th><th>Varsayılan</th></tr></thead>
             <tbody>
-              <tr><td><code>JWT_SECRET</code></td><td>Token imzalama anahtarı. Üretimde mutlaka değiştirin.</td><td>Geliştirme anahtarı</td></tr>
+              <tr><td><code>JWT_SECRET</code></td><td>Token imzalama anahtarı. <code>prod</code> boş veya depodaki örnek anahtarla açılmaz.</td><td>Geliştirme anahtarı</td></tr>
               <tr><td><code>ALLOWED_ORIGINS</code></td><td>CORS'a izin verilen ön yüz adresleri</td><td><code>localhost:3000</code>, <code>:5173</code>, <code>:8080</code></td></tr>
-              <tr><td><code>ADMIN_EMAILS</code></td><td>Yönetici rolü alacak e-postalar</td><td><code>admin@example.com</code>, <code>manager@shop.demo</code></td></tr>
+              <tr><td><code>ADMIN_EMAILS</code></td><td>Yönetici rolü alacak e-postalar (hesap doğrulanmışsa)</td><td><code>admin@example.com</code>, <code>manager@shop.demo</code>; <code>prod</code>'da boş</td></tr>
+              <tr><td><code>ADMIN_PASSWORD</code></td><td>Doluysa yönetici hesapları açılışta bu şifreyle oluşturulur</td><td>Boş</td></tr>
               <tr><td><code>RATE_LIMIT</code></td><td>IP başına dakikalık istek sınırı (0 kapatır)</td><td>300</td></tr>
               <tr><td><code>DB_HOST</code>, <code>DB_NAME</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code></td><td>PostgreSQL bağlantısı</td><td>Profile göre</td></tr>
             </tbody>

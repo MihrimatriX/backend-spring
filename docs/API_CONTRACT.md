@@ -62,7 +62,7 @@ Zarfsız uçlar: `/api/test/*`, `/api/health*`, `/api/metrics*`, `/health`, `/ac
 | 403 | `FORBIDDEN` | Rol yetersiz veya başka kullanıcının kaynağı | `"Bu işlem için yetkiniz yok."` (veya kaynağa özel metin) |
 | 404 | `NOT_FOUND` veya `<KAYNAK>_NOT_FOUND` | Kayıt veya rota yok | |
 | 409 | `EMAIL_TAKEN`, `CONFLICT`, `IDEMPOTENCY_CONFLICT` | Çakışma | |
-| 429 | `RATE_LIMITED` | IP başına dakikalık limit aşıldı (`Retry-After` başlığı) | `"Çok fazla istek. Lütfen biraz sonra tekrar deneyin."` |
+| 429 | `RATE_LIMITED` | IP başına dakikalık limit aşıldı (`Retry-After` başlığı); giriş kilidi (§4.1) | `"Çok fazla istek. Lütfen biraz sonra tekrar deneyin."` |
 | 500 | `INTERNAL_ERROR` | Beklenmeyen hata | `"Beklenmeyen bir hata oluştu. Destek için traceId değerini iletin."` |
 
 Kaynak bulunamadı kodları: `PRODUCT_NOT_FOUND, CATEGORY_NOT_FOUND, SUBCATEGORY_NOT_FOUND, CAMPAIGN_NOT_FOUND, ADDRESS_NOT_FOUND, PAYMENT_METHOD_NOT_FOUND, ORDER_NOT_FOUND, REVIEW_NOT_FOUND, NOTIFICATION_NOT_FOUND, ARTICLE_NOT_FOUND, USER_NOT_FOUND`.
@@ -81,7 +81,7 @@ Kaynak bulunamadı kodları: `PRODUCT_NOT_FOUND, CATEGORY_NOT_FOUND, SUBCATEGORY
 - **Korelasyon:** `X-Correlation-Id` (istekte gelirse — en fazla 128 karakter, `[A-Za-z0-9._:-]` — aynen kullanılır, yoksa üretilir) cevapta geri döner; CORS ile `Expose`edilir.
 - **Güvenlik başlıkları:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=()`; HSTS yalnızca HTTPS isteklerinde.
 - **CORS:** izinli origin listesi yapılandırmadan (`Cors:AllowedOrigins` / `ALLOWED_ORIGINS`), varsayılan `http://localhost:3000, http://localhost:5173, http://127.0.0.1:5173, http://localhost:8080`; metotlar `GET, POST, PUT, DELETE, OPTIONS`; tüm başlıklar; credentials açık.
-- **Hız limiti:** IP başına sabit pencere, varsayılan **dakikada 300 istek** (yapılandırılabilir; 0 = kapalı). `/health`, `/actuator/*`, `/api/health*`, `/api/metrics*`, Swagger muaftır.
+- **Hız limiti:** IP başına sabit pencere, varsayılan **dakikada 300 istek** (yapılandırılabilir; 0 = kapalı). `/health`, `/actuator/*`, `/api/health*`, `/api/metrics*`, Swagger muaftır. `X-Forwarded-For` yalnızca güvenilen vekilden kabul edilir (Spring: ters vekil arkasında `SERVER_FORWARD_HEADERS_STRATEGY=native`).
 
 ---
 
@@ -101,11 +101,11 @@ Kaynak bulunamadı kodları: `PRODUCT_NOT_FOUND, CATEGORY_NOT_FOUND, SUBCATEGORY
 | `aud` | `EcommerceUsers` (yapılandırılabilir) |
 
 - Varsayılan geliştirme anahtarı ikisinde aynıdır (`mySecretKeyThatIsAtLeast256BitsLongForJWTTokenSecurity`); üretimde ortam değişkeniyle değiştirilmelidir (.NET `Jwt__Key`, Spring `JWT_SECRET`).
-- **Rol:** e-posta, yapılandırmadaki yönetici listesinde ise `Admin` (.NET `Auth:AdminEmails`, Spring `app.auth.admin-emails`; varsayılan `admin@example.com, manager@shop.demo`), değilse `User`. Kayıt ve giriş aynı kuralı kullanır.
+- **Rol:** e-posta yapılandırmadaki yönetici listesinde **ve doğrulanmış** ise `Admin` (.NET `Auth:AdminEmails`, Spring `app.auth.admin-emails`; geliştirmede `admin@example.com, manager@shop.demo`, Spring `prod` profilinde boş), değilse `User`. Listedeki adresle kaydolan kullanıcı `User` başlar. Spring'de e-posta doğrulama ucu olmadığı için yönetici hesapları başlangıçta `ADMIN_PASSWORD` ile açılır.
 - Token doğrulanırken kullanıcının hâlâ aktif olduğu ve token'ın `logout-all-devices` ile iptal edilmediği kontrol edilir (§5.6).
 - E-postalar **küçük harfe çevrilip kırpılarak** saklanır ve karşılaştırılır.
 
-### 2.1 Demo hesapları (her iki backend de başlangıçta idempotent olarak oluşturur)
+### 2.1 Demo hesapları (her iki backend de başlangıçta idempotent olarak oluşturur; Spring `prod` profilinde oluşturmaz)
 
 | E-posta | Şifre | Rol |
 |---|---|---|
@@ -183,7 +183,7 @@ Yetki sütunu: **Anonim**, **Kullanıcı** (geçerli JWT), **Admin** (`role=Admi
 | POST | `/login` | Anonim | `{email, password}` | 200 `AuthResponse`, msg `Login successful` | 401 `INVALID_CREDENTIALS`; 400 `VALIDATION_ERROR` |
 | POST | `/logout` | Anonim/Kullanıcı | – | 200 data `"Logout successful"` | – |
 
-Giriş denemeleri (başarılı ve, kullanıcı varsa, başarısız) `LoginHistory`'ye IP ve User-Agent ile yazılır.
+Giriş denemeleri (başarılı ve, kullanıcı varsa, başarısız) `LoginHistory`'ye IP ve User-Agent ile yazılır. Son 15 dakikadaki son 5 denemenin hepsi başarısızsa doğru şifreyle bile 429 `RATE_LIMITED` "Too many failed login attempts. Try again later." döner; kilitliyken yapılan denemeler kaydedilmez.
 
 ### 4.2 Ürün — `/api/product`
 
@@ -322,7 +322,7 @@ Sistem bildirimleri (Type `Order`, actionUrl `/orders/{id}`):
 | GET | `/login-history` | `pageNumber=1, pageSize=10` → `LoginHistory[]` |
 | GET | `/settings` | `SecuritySettings` (kalıcı; ilk okumada varsayılanlar `true,false,true,false,30`) |
 | PUT | `/settings` | `SecuritySettings` gövdesi kaydedilir → 200 `SecuritySettings` |
-| POST | `/change-password` | `{currentPassword, newPassword(6..100), confirmPassword}` → 200 data `"Password changed successfully"`. Eşleşmezse 400 `VALIDATION_ERROR` "New password and confirm password do not match"; mevcut şifre hatalı → 400 `INVALID_PASSWORD` "Current password is incorrect" |
+| POST | `/change-password` | `{currentPassword, newPassword(6..100), confirmPassword}` → 200 data `"Password changed successfully"`; çağıran token hariç diğer oturumlar kapanır (§5.6). Eşleşmezse 400 `VALIDATION_ERROR` "New password and confirm password do not match"; mevcut şifre hatalı → 400 `INVALID_PASSWORD` "Current password is incorrect" |
 | POST | `/update-email` | `{newEmail, currentPassword}` → 200 data `"Email updated successfully"`; şifre hatalı → 400 `INVALID_PASSWORD`; e-posta kullanımda → 400 `EMAIL_TAKEN` "Email address is already in use". `isEmailVerified` false olur. |
 | POST | `/logout-all-devices` | Çağıran token **hariç** kullanıcının diğer tüm token'larını geçersiz kılar → 200 data `"All devices logged out successfully"` |
 | POST | `/enable-2fa`, `/disable-2fa` | Şifre doğrulayan taslak uçlar (`{password}`, `{password, verificationCode}`); 2FA henüz uygulanmadı |
@@ -396,6 +396,8 @@ Sırasıyla:
 - İade talebi: yalnızca `Delivered`; `returnReason`, `returnRequestedAt` saklanır.
 
 ### 5.4 Yönetici durum güncellemesi (`PUT /api/order/{id}/status`)
+- İzinli geçişler; diğerleri 400 `INVALID_STATUS_TRANSITION`, aynı duruma geçiş 200 ve etkisizdir:
+  `Pending` → `Processing, Shipped, Delivered, Cancelled`; `Processing` → `Shipped, Delivered, Cancelled`; `Shipped` → `Delivered, ReturnRequested, Returned`; `Delivered` → `ReturnRequested, Returned`; `ReturnRequested` → `Returned, Delivered`; `Cancelled` ve `Returned` son durumdur.
 - İzinli değerler (harf duyarsız, kanonik yazımla saklanır): `Pending, Processing, Shipped, Delivered, Cancelled, ReturnRequested, Returned`; aksi 400 `INVALID_STATUS` "Geçersiz durum. Kullanın: Pending, Processing, Shipped, Delivered, Cancelled, ReturnRequested, Returned.".
 - `Cancelled`'a `Pending`/`Processing`'den geçişte ve `Returned`'a geçişte stok iade edilir.
 - `Shipped`: `shippedAt`=şimdi, `carrier` boşsa "Yurtiçi Kargo", `trackingNumber` boşsa `TR` + 10 hane, `estimatedDeliveryAt` = şimdi + 3 gün. `Delivered`: `deliveredAt`=şimdi.
@@ -405,7 +407,7 @@ Sırasıyla:
 - Açık/kapalı: .NET `Checkout:DemoFulfillmentEnabled`, Spring `app.ecommerce.demo-fulfillment-enabled` (geliştirmede açık, üretimde kapalı).
 - Açıksa `Pending/Processing/Shipped` siparişlerde `demoNextAction = "DEMO_ADVANCE_FULFILLMENT"`, aksi `null`.
 
-### 5.6 Oturum iptali (`logout-all-devices`)
+### 5.6 Oturum iptali (`logout-all-devices`, `change-password`)
 - Kullanıcıya iptal zamanı (`tokensRevokedAt`, saniye hassasiyetinde) ve çağıran token'ın `jti` değeri (`revokeExceptJti`) yazılır. Doğrulamada token'ın `iat` değeri bu zamana **eşit veya daha eski** ise ve `jti` istisna değilse 401 `UNAUTHORIZED`. Pasif kullanıcıların token'ları da 401 alır.
 
 ---

@@ -39,7 +39,7 @@ This guide provides comprehensive instructions for deploying the E-commerce Back
 
 ### Environment Variables
 
-Create a `.env` file in the project root:
+For Docker Compose, copy `docker/.env.example` to `docker/.env` and fill in the secrets. For a manual deployment, set these variables in the environment of the process:
 
 ```bash
 # Database Configuration
@@ -47,23 +47,33 @@ DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=ecommerce
 DB_USERNAME=ecommerce_user
-DB_PASSWORD=secure_password
+DB_PASSWORD=<required>
 
 # Redis Configuration
 REDIS_HOST=localhost
 REDIS_PORT=6379
 
-# JWT Configuration
-JWT_SECRET=your-256-bit-secret-key-for-production-use-only
+# RabbitMQ Configuration (or MESSAGING_ENABLED=false to run without it)
+RABBITMQ_HOST=localhost
+RABBITMQ_PORT=5672
+
+# JWT Configuration - the prod profile refuses to start with an empty or sample key
+JWT_SECRET=<required, e.g. openssl rand -base64 48>
 JWT_EXPIRATION=86400000
+
+# Admin accounts, created on startup if they do not exist (password: at least 12 characters)
+ADMIN_EMAILS=you@example.com
+ADMIN_PASSWORD=<initial admin password>
 
 # CORS Configuration
 ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
 
-# Rate Limiting
-RATE_LIMIT_CAPACITY=1000
-RATE_LIMIT_REFILL=1000
-RATE_LIMIT_DURATION=1
+# Rate limiting: requests per minute per client IP (0 disables it)
+RATE_LIMIT=1000
+
+# Set this only behind a reverse proxy that overwrites or appends X-Forwarded-For.
+# Without it every user behind the proxy shares one rate limit.
+SERVER_FORWARD_HEADERS_STRATEGY=native
 
 # Server Configuration
 SERVER_PORT=8080
@@ -126,6 +136,9 @@ mvn spring-boot:run -Dspring-boot.run.profiles=dev -Dspring-boot.run.arguments="
 ### Option 1: Docker Compose (Recommended)
 
 ```bash
+# Fill in the secrets first
+cp docker/.env.example docker/.env
+
 # Build application
 ./scripts/build.sh --profile prod --tag latest
 
@@ -178,16 +191,19 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/ecommerce
     username: ecommerce_user
-    password: secure_password
-  redis:
+    password: <database password>
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  rabbitmq:
     host: localhost
-    port: 6379
 
 server:
   port: 8080
 
 jwt:
-  secret: your-production-secret-key
+  secret: <random key, at least 32 characters>
   expiration: 86400000
 EOF
 ```
@@ -224,67 +240,18 @@ sudo systemctl start ecommerce-backend
 
 ### Production Docker Compose
 
-```yaml
-version: '3.8'
+The production stack (PostgreSQL, Redis, RabbitMQ, the application, Prometheus and Grafana) is defined in [docker/docker-compose.yml](docker/docker-compose.yml). It reads its secrets from `docker/.env`:
 
-services:
-  postgres:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_DB: ecommerce
-      POSTGRES_USER: ecommerce_user
-      POSTGRES_PASSWORD: secure_password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    networks:
-      - ecommerce-network
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    networks:
-      - ecommerce-network
-
-  app:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-    environment:
-      SPRING_PROFILES_ACTIVE: prod
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: ecommerce
-      DB_USERNAME: ecommerce_user
-      DB_PASSWORD: secure_password
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-    ports:
-      - "8080:8080"
-    depends_on:
-      - postgres
-      - redis
-    networks:
-      - ecommerce-network
-
-volumes:
-  postgres_data:
-  redis_data:
-
-networks:
-  ecommerce-network:
-    driver: bridge
+```bash
+cp docker/.env.example docker/.env   # then fill in the values
+docker compose -f docker/docker-compose.yml up -d --build
 ```
 
 ### Docker Commands
 
 ```bash
 # Build image
-docker build -t ecommerce-backend:latest .
+docker build -f docker/Dockerfile -t ecommerce-backend:latest .
 
 # Run container
 docker run -d \
@@ -292,7 +259,9 @@ docker run -d \
   -p 8080:8080 \
   -e SPRING_PROFILES_ACTIVE=prod \
   -e DB_HOST=localhost \
-  -e DB_PASSWORD=secure_password \
+  -e DB_PASSWORD=<database password> \
+  -e JWT_SECRET=<random key> \
+  -e RABBITMQ_HOST=<rabbitmq host> \
   ecommerce-backend:latest
 
 # View logs
@@ -353,7 +322,7 @@ scrape_configs:
 ### Grafana Dashboard
 
 1. Access Grafana: http://localhost:3000
-2. Login: admin/admin123
+2. Login: admin / `GRAFANA_ADMIN_PASSWORD` from `docker/.env`
 3. Import dashboard from `docker/monitoring/grafana/dashboards/`
 4. Configure Prometheus datasource
 
