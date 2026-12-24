@@ -21,6 +21,9 @@ spring:
       - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
 
 app:
+  rate-limit:
+    # Testler aynı IP'den dakikada 30'dan fazla giriş yapar
+    auth-permit-per-minute: 0
   ecommerce:
     demo-accounts-enabled: true
   integration:

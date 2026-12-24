@@ -21,8 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,6 +43,7 @@ public class SecurityService {
     private final UserSettingsRepository userSettingsRepository;
     private final SettingsService settingsService;
     private final PasswordEncoder passwordEncoder;
+    private final AccountEmailService accountEmailService;
 
     @Transactional(readOnly = true)
     public SecurityDto getSecurityInfo(Long userId) {
@@ -101,13 +100,13 @@ public class SecurityService {
             throw ApiException.badRequest(INVALID_PASSWORD, "Current password is incorrect");
         }
         user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
-        revokeOtherTokens(user, callerJti);
+        user.revokeTokens(callerJti);
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
         log.info("Şifre değiştirildi: userId={}", userId);
     }
 
-    /** E-posta küçük harfe çevrilir; doğrulama durumu sıfırlanır. */
+    /** E-posta küçük harfe çevrilir; adres değiştiyse doğrulama sıfırlanır ve yeni adrese kod gönderilir. */
     public void updateEmail(Long userId, UpdateEmailDto dto) {
         User user = requireUser(userId);
         if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) {
@@ -120,10 +119,14 @@ public class SecurityService {
         if (taken) {
             throw ApiException.badRequest("EMAIL_TAKEN", "Email address is already in use");
         }
+        if (email.equals(user.getEmail())) {
+            return;
+        }
         user.setEmail(email);
         user.setIsEmailVerified(false);
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
+        accountEmailService.sendEmailVerification(user);
         log.info("E-posta güncellendi: userId={}", userId);
     }
 
@@ -134,15 +137,11 @@ public class SecurityService {
      */
     public void logoutAllDevices(Long userId, String callerJti) {
         User user = requireUser(userId);
-        revokeOtherTokens(user, callerJti);
+        user.revokeTokens(callerJti);
         userRepository.save(user);
         log.info("Tüm cihazlardan çıkış: userId={}", userId);
     }
 
-    private static void revokeOtherTokens(User user, String callerJti) {
-        user.setTokensRevokedAt(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS));
-        user.setRevokeExceptJti(callerJti);
-    }
 
     /** Taslak: yalnızca şifreyi doğrular (2FA henüz uygulanmadı). */
     @Transactional(readOnly = true)

@@ -68,6 +68,9 @@ case "$PROFILE" in
         echo "✓ demo yönetici hesabı yok"
         login "$ADMIN_EMAILS" "$ADMIN_PASSWORD" | grep -q '"role":"Admin"' || fail "ADMIN_PASSWORD ile yönetici girişi olmadı"
         echo "✓ ADMIN_EMAILS / ADMIN_PASSWORD ile yönetici girişi"
+        curl -s -X POST "$BASE/api/auth/forgot-password" -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$ADMIN_EMAILS\"}" | grep -q EMAIL_UNAVAILABLE || fail "SMTP yokken sıfırlama e-postası gönderilmiş gibi görünüyor"
+        echo "✓ SMTP yokken şifre sıfırlama 503 EMAIL_UNAVAILABLE"
         ;;
     docker)
         export SPRING_DATASOURCE_URL="jdbc:postgresql://$DB_HOST:$DB_PORT/$DB_NAME"

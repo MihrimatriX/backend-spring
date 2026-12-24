@@ -11,6 +11,8 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Entity
@@ -80,6 +82,17 @@ public class User extends BaseEntity {
     @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Order> orders;
+
+    /**
+     * Şu ana kadar verilmiş token'ları geçersiz kılar (docs/API_CONTRACT.md §5.6). Zaman saniyeye kırpılır, çünkü
+     * token'daki {@code iat} saniye hassasiyetindedir.
+     *
+     * @param exceptJti geçerli kalacak token; hepsi iptal edilecekse {@code null}
+     */
+    public void revokeTokens(String exceptJti) {
+        tokensRevokedAt = LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS);
+        revokeExceptJti = exceptJti;
+    }
 
     @PrePersist
     protected void onCreate() {

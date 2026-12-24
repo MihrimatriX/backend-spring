@@ -42,6 +42,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AuthProperties authProperties;
     private final MetricsService metricsService;
+    private final AccountEmailService accountEmailService;
 
     public static String normalizeEmail(String email) {
         return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
@@ -66,6 +67,7 @@ public class AuthService {
         user.setIsEmailVerified(false);
         user.setIsActive(true);
         User saved = userRepository.save(user);
+        accountEmailService.sendEmailVerification(saved);
 
         metricsService.incrementUserRegistrationCounter();
         log.info("Yeni kullanıcı kaydı: id={}", saved.getId());

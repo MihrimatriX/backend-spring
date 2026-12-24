@@ -100,6 +100,11 @@ services:
       JWT_SECRET: ${JWT_SECRET:?docker/.env icinde JWT_SECRET tanimlayin}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
       ALLOWED_ORIGINS: http://localhost:3000,http://localhost:8080
       RATE_LIMIT: 1000
     ports:
