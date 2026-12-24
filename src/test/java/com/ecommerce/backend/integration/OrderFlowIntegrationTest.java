@@ -2,6 +2,7 @@ package com.ecommerce.backend.integration;
 
 import com.ecommerce.backend.application.dto.CreateOrderDto;
 import com.ecommerce.backend.application.dto.CreateOrderItemDto;
+import com.ecommerce.backend.application.dto.UpdateOrderStatusDto;
 import com.ecommerce.backend.application.exception.ApiException;
 import com.ecommerce.backend.application.service.OrderService;
 import com.ecommerce.backend.domain.entity.Address;
@@ -34,6 +35,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -101,6 +103,39 @@ class OrderFlowIntegrationTest {
         Product updated = productRepository.findById(f.productId()).orElseThrow();
         assertThat(updated.getUnitInStock()).isEqualTo(4);
         assertThat(orderRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void cancelledOrderCannotBeReturned_soStockIsRestoredOnce() {
+        CatalogFixture f = seedCatalog(5);
+        Long orderId = orderService.createOrder(f.userId(), buildOrderDto(f, 2), null).order().getId();
+
+        orderService.updateOrderStatus(orderId, statusUpdate("Cancelled"));
+
+        for (String next : List.of("Returned", "Pending", "Processing")) {
+            assertThatThrownBy(() -> orderService.updateOrderStatus(orderId, statusUpdate(next)))
+                    .isInstanceOfSatisfying(ApiException.class,
+                            ex -> assertThat(ex.getErrorCode()).isEqualTo("INVALID_STATUS_TRANSITION"));
+        }
+        assertThat(productRepository.findById(f.productId()).orElseThrow().getUnitInStock()).isEqualTo(5);
+    }
+
+    @Test
+    void returnedOrderRestoresStock() {
+        CatalogFixture f = seedCatalog(5);
+        Long orderId = orderService.createOrder(f.userId(), buildOrderDto(f, 2), null).order().getId();
+
+        for (String next : List.of("Processing", "Shipped", "Delivered", "ReturnRequested", "Returned")) {
+            assertThat(orderService.updateOrderStatus(orderId, statusUpdate(next)).getStatus()).isEqualTo(next);
+        }
+
+        assertThat(productRepository.findById(f.productId()).orElseThrow().getUnitInStock()).isEqualTo(5);
+    }
+
+    private static UpdateOrderStatusDto statusUpdate(String status) {
+        UpdateOrderStatusDto dto = new UpdateOrderStatusDto();
+        dto.setStatus(status);
+        return dto;
     }
 
     @Test
