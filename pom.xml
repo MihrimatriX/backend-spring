@@ -16,7 +16,7 @@
     <properties>
         <java.version>17</java.version>
         <!-- Host port when using root docker-compose.yml (postgres 5433:5432) -->
-        <flyway.postgresql.port>5434</flyway.postgresql.port>
+        <postgresql.host.port>5434</postgresql.host.port>
         <jjwt.version>0.12.6</jjwt.version>
         <springdoc.version>2.8.5</springdoc.version>
         <resilience4j.version>2.2.0</resilience4j.version>
@@ -142,7 +142,7 @@
                 <groupId>org.flywaydb</groupId>
                 <artifactId>flyway-maven-plugin</artifactId>
                 <configuration>
-                    <url>jdbc:postgresql://localhost:${flyway.postgresql.port}/ecommerce_db</url>
+                    <url>jdbc:postgresql://localhost:${postgresql.host.port}/ecommerce_db</url>
                     <user>ecommerce_user</user>
                     <password>ecommerce_password</password>
                     <locations>
