@@ -20,15 +20,10 @@ scrape_configs:
     scrape_interval: 10s
     scrape_timeout: 5s
     honor_labels: true
-    metrics_relabel_configs:
+    # Tek kural: ayrı "keep" kuralları art arda uygulanır ve hiçbir metrik hepsinden geçemez
+    metric_relabel_configs:
       - source_labels: [__name__]
-        regex: 'jvm_.*'
-        action: keep
-      - source_labels: [__name__]
-        regex: 'http_server_requests_.*'
-        action: keep
-      - source_labels: [__name__]
-        regex: 'ecommerce_.*'
+        regex: '(jvm|http_server_requests|hikaricp|ecommerce)_.*'
         action: keep
 
   # PostgreSQL (if postgres_exporter is added)

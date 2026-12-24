@@ -1,3 +1,4 @@
+# Gizli değerler docker/.env dosyasından okunur: cp docker/.env.example docker/.env
 version: '3.8'
 
 services:
@@ -8,10 +9,10 @@ services:
     environment:
       POSTGRES_DB: ecommerce
       POSTGRES_USER: ecommerce_user
-      POSTGRES_PASSWORD: secure_password
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?docker/.env icinde DB_PASSWORD tanimlayin}
       POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-scripts:/docker-entrypoint-initdb.d
@@ -29,7 +30,7 @@ services:
     image: redis:7-alpine
     container_name: ecommerce-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -41,6 +42,23 @@ services:
       retries: 5
     restart: unless-stopped
     command: redis-server --appendonly yes
+
+  # RabbitMQ (order events; prod profile expects it unless MESSAGING_ENABLED=false)
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: ecommerce-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    restart: unless-stopped
 
   # Database Migration (using Maven container)
   migration:
@@ -54,8 +72,8 @@ services:
       DB_PORT: 5432
       DB_NAME: ecommerce
       DB_USERNAME: ecommerce_user
-      DB_PASSWORD: secure_password
-    command: ["mvn", "flyway:migrate", "-Dflyway.url=jdbc:postgresql://postgres:5432/ecommerce", "-Dflyway.user=ecommerce_user", "-Dflyway.password=secure_password"]
+      DB_PASSWORD: ${DB_PASSWORD}
+    command: ["mvn", "flyway:migrate", "-Dflyway.url=jdbc:postgresql://postgres:5432/ecommerce", "-Dflyway.user=ecommerce_user", "-Dflyway.password=${DB_PASSWORD}"]
     depends_on:
       postgres:
         condition: service_healthy
@@ -75,10 +93,13 @@ services:
       DB_PORT: 5432
       DB_NAME: ecommerce
       DB_USERNAME: ecommerce_user
-      DB_PASSWORD: secure_password
+      DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
-      JWT_SECRET: your-256-bit-secret-key-for-production-use-only
+      RABBITMQ_HOST: rabbitmq
+      JWT_SECRET: ${JWT_SECRET:?docker/.env icinde JWT_SECRET tanimlayin}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ALLOWED_ORIGINS: http://localhost:3000,http://localhost:8080
       RATE_LIMIT: 1000
     ports:
@@ -87,6 +108,8 @@ services:
       postgres:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
     networks:
       - ecommerce-network
@@ -125,7 +148,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: admin123
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?docker/.env icinde GRAFANA_ADMIN_PASSWORD tanimlayin}
       GF_USERS_ALLOW_SIGN_UP: false
     volumes:
       - grafana_data:/var/lib/grafana

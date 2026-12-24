@@ -152,7 +152,7 @@ docker image prune -f
 
 # Start services
 log_info "Starting services..."
-docker-compose -f "$COMPOSE_FILE" up -d
+docker-compose -f "$COMPOSE_FILE" up -d --build
 
 # Wait for services to be ready
 log_info "Waiting for services to be ready..."
@@ -194,7 +194,7 @@ log_info "Application is available at:"
 log_info "  - API: http://localhost:8080"
 log_info "  - Swagger UI: http://localhost:8080/swagger-ui.html"
 log_info "  - Prometheus: http://localhost:9090"
-log_info "  - Grafana: http://localhost:3000 (admin/admin123)"
+log_info "  - Grafana: http://localhost:3000 (admin / docker/.env: GRAFANA_ADMIN_PASSWORD)"
 log_info "  - H2 Console (dev): http://localhost:8082"
 
 # Save deployment info

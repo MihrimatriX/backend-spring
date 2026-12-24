@@ -34,8 +34,9 @@ WORKDIR /app
 # Copy the built jar from build stage
 COPY --from=build /app/target/*.jar app.jar
 
-# Change ownership to non-root user
-RUN chown appuser:appgroup app.jar
+# Change ownership to non-root user; prod profile writes its log file under /var/log/ecommerce-backend
+RUN mkdir -p /var/log/ecommerce-backend && \
+    chown appuser:appgroup app.jar /var/log/ecommerce-backend
 
 # Switch to non-root user
 USER appuser
