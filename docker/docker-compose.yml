@@ -60,28 +60,7 @@ services:
       start_period: 40s
     restart: unless-stopped
 
-  # Database Migration (using Maven container)
-  migration:
-    image: maven:3.9.6-eclipse-temurin-17
-    container_name: ecommerce-migration
-    working_dir: /app
-    volumes:
-      - ../:/app
-    environment:
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: ecommerce
-      DB_USERNAME: ecommerce_user
-      DB_PASSWORD: ${DB_PASSWORD}
-    command: ["mvn", "flyway:migrate", "-Dflyway.url=jdbc:postgresql://postgres:5432/ecommerce", "-Dflyway.user=ecommerce_user", "-Dflyway.password=${DB_PASSWORD}"]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - ecommerce-network
-    restart: "no"
-
-  # Spring Boot Application
+  # Spring Boot Application (runs the Flyway migrations itself on startup)
   app:
     build:
       context: ..
