@@ -1,6 +1,7 @@
 package com.ecommerce.backend.infrastructure.security;
 
 import com.ecommerce.backend.domain.entity.User;
+import com.ecommerce.backend.infrastructure.config.AuthProperties;
 import com.ecommerce.backend.infrastructure.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -34,6 +35,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserRepository userRepository;
+    private final AuthProperties authProperties;
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
@@ -64,9 +66,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (user.isEmpty() || isRevoked(user.get(), claims)) {
             return Optional.empty();
         }
-        String role = claims.get("role", String.class);
+        // Token'daki rol yerine güncel kural: yöneticilik kaldırıldığında token'ın süresi beklenmez.
+        String role = authProperties.roleFor(user.get());
         AuthenticatedUser principal = new AuthenticatedUser(userId, user.get().getEmail(), role, claims.getId());
-        var authority = new SimpleGrantedAuthority("ROLE_" + (role == null ? "USER" : role.toUpperCase(Locale.ROOT)));
+        var authority = new SimpleGrantedAuthority("ROLE_" + role.toUpperCase(Locale.ROOT));
         var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of(authority));
         auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
         return Optional.of(auth);

@@ -30,6 +30,7 @@ public class JwtService {
     private final SecretKey key;
 
     public JwtService(JwtProperties properties) {
+        properties.validate();
         this.properties = properties;
         this.key = Keys.hmacShaKeyFor(properties.getSecret().getBytes(StandardCharsets.UTF_8));
     }

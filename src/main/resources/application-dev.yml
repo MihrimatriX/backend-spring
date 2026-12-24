@@ -9,6 +9,7 @@ app:
     enabled: false
   ecommerce:
     demo-fulfillment-enabled: true
+    demo-accounts-enabled: true
   expose-error-details: true
 
 spring:

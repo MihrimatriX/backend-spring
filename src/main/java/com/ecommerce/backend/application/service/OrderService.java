@@ -53,6 +53,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
@@ -74,6 +75,14 @@ public class OrderService {
     static final String RETURNED = "Returned";
     static final List<String> STATUSES = List.of(PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED,
             RETURN_REQUESTED, RETURNED);
+
+    /** §5.4 izinli geçişler; {@code Cancelled} ve {@code Returned} son durumdur. */
+    private static final Map<String, Set<String>> TRANSITIONS = Map.of(
+            PENDING, Set.of(PROCESSING, SHIPPED, DELIVERED, CANCELLED),
+            PROCESSING, Set.of(SHIPPED, DELIVERED, CANCELLED),
+            SHIPPED, Set.of(DELIVERED, RETURN_REQUESTED, RETURNED),
+            DELIVERED, Set.of(RETURN_REQUESTED, RETURNED),
+            RETURN_REQUESTED, Set.of(RETURNED, DELIVERED));
 
     private static final String DEMO_NEXT_ACTION = "DEMO_ADVANCE_FULFILLMENT";
     private static final String DEFAULT_CARRIER = "Yurtiçi Kargo";
@@ -319,11 +328,16 @@ public class OrderService {
     /**
      * Ortak durum geçişi: stok iadesi ({@code Pending/Processing → Cancelled} ve {@code → Returned}),
      * kargo/teslim alanları ve kullanıcı bildirimi. Aynı duruma geçiş hiçbir şey yapmaz.
+     * {@link #TRANSITIONS} dışındaki geçiş reddedilir; aksi halde stok ikinci kez iade edilebilirdi.
      */
     private void changeStatus(Order order, String next) {
         String previous = order.getStatus();
         if (next.equals(previous)) {
             return;
+        }
+        if (!TRANSITIONS.getOrDefault(previous, Set.of()).contains(next)) {
+            throw ApiException.badRequest("INVALID_STATUS_TRANSITION",
+                    "'" + previous + "' durumundaki sipariş '" + next + "' durumuna geçirilemez.");
         }
         boolean restock = RETURNED.equals(next)
                 || (CANCELLED.equals(next) && (PENDING.equals(previous) || PROCESSING.equals(previous)));

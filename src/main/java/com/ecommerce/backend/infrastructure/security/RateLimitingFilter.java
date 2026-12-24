@@ -24,6 +24,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * IP başına sabit pencereli (1 dakika) istek limiti — docs/API_CONTRACT.md §1.4.
+ * {@code X-Forwarded-For} doğrudan okunmaz (istemci uydurabilir); ters vekil arkasında
+ * {@code server.forward-headers-strategy=native} ile adresi Tomcat çözer.
  */
 @Component
 @RequiredArgsConstructor
@@ -57,7 +59,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
             @NonNull FilterChain filterChain) throws ServletException, IOException {
-        String ip = clientIp(request);
+        String ip = request.getRemoteAddr();
         long now = System.currentTimeMillis();
         int limit = properties.getPermitPerMinute();
         long retryAfterSeconds;
@@ -96,11 +98,4 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         objectMapper.writeValue(response.getOutputStream(), body);
     }
 
-    private static String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
-    }
 }

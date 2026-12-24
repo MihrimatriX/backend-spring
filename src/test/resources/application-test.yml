@@ -21,6 +21,8 @@ spring:
       - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
 
 app:
+  ecommerce:
+    demo-accounts-enabled: true
   integration:
     redis: false
   messaging:

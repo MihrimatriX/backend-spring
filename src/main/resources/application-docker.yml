@@ -11,6 +11,7 @@ app:
     enabled: true
   ecommerce:
     demo-fulfillment-enabled: true
+    demo-accounts-enabled: true
 
 spring:
   datasource:

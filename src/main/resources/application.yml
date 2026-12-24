@@ -24,9 +24,13 @@ app:
   ecommerce:
     # Üretimde kapalı tutun; dev/docker’da sipariş kargo simülasyonu için açılabilir
     demo-fulfillment-enabled: false
-  # Bu e-postalar "Admin" rolü alır (.NET: Auth:AdminEmails)
+    # Şifreleri belgelerde yazılı demo hesapları; yalnızca dev/docker'da açık
+    demo-accounts-enabled: false
+  # Bu e-postalar (doğrulanmışsa) "Admin" rolü alır (.NET: Auth:AdminEmails)
   auth:
     admin-emails: ${ADMIN_EMAILS:admin@example.com,manager@shop.demo}
+    # Doluysa yukarıdaki hesaplar başlangıçta bu şifreyle açılır (en az 12 karakter)
+    admin-password: ${ADMIN_PASSWORD:}
   # Kargo kuralları (TRY) — .NET: Checkout:*
   checkout:
     free-shipping-threshold: 150.00

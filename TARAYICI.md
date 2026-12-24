@@ -33,7 +33,7 @@ Bu yalnızca Spring Boot’u çalıştırır (`scripts/start-backend.cjs` → `m
 
 Proje kökünde `docker compose up --build -d` (veya `stack.cmd`) sonrası API genelde **http://127.0.0.1:8081**. Aynı makinede Maven ile ikinci kez `spring-boot:run` veya `npm run dev` çalıştırmayın (port çakışır).
 
-## Demo hesap (yalnızca `dev` profilinde DataSeeder)
+## Demo hesap (yalnızca `dev` ve `docker` profillerinde)
 
 | E-posta             | Şifre     |
 |---------------------|-----------|

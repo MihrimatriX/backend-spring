@@ -36,7 +36,7 @@ public class AuthController {
     @Operation(summary = "Giriş; hatalı bilgide 401 INVALID_CREDENTIALS")
     public ResponseEntity<BaseResponseDto<AuthResponseDto>> login(@Valid @RequestBody LoginRequestDto request,
             HttpServletRequest http) {
-        AuthResponseDto auth = authService.login(request, ApiResponses.clientIp(http),
+        AuthResponseDto auth = authService.login(request, http.getRemoteAddr(),
                 http.getHeader(HttpHeaders.USER_AGENT));
         return ApiResponses.ok("Login successful", auth);
     }
