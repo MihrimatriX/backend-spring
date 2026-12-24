@@ -94,12 +94,14 @@ public class SecurityService {
         return toDto(userSettingsRepository.save(s));
     }
 
-    public void changePassword(Long userId, ChangePasswordDto dto) {
+    /** Çağıran token hariç diğer oturumlar kapatılır (§5.6). */
+    public void changePassword(Long userId, String callerJti, ChangePasswordDto dto) {
         User user = requireUser(userId);
         if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) {
             throw ApiException.badRequest(INVALID_PASSWORD, "Current password is incorrect");
         }
         user.setPassword(passwordEncoder.encode(dto.getNewPassword()));
+        revokeOtherTokens(user, callerJti);
         user.setUpdatedAt(LocalDateTime.now());
         userRepository.save(user);
         log.info("Şifre değiştirildi: userId={}", userId);
@@ -132,10 +134,14 @@ public class SecurityService {
      */
     public void logoutAllDevices(Long userId, String callerJti) {
         User user = requireUser(userId);
-        user.setTokensRevokedAt(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS));
-        user.setRevokeExceptJti(callerJti);
+        revokeOtherTokens(user, callerJti);
         userRepository.save(user);
         log.info("Tüm cihazlardan çıkış: userId={}", userId);
+    }
+
+    private static void revokeOtherTokens(User user, String callerJti) {
+        user.setTokensRevokedAt(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS));
+        user.setRevokeExceptJti(callerJti);
     }
 
     /** Taslak: yalnızca şifreyi doğrular (2FA henüz uygulanmadı). */

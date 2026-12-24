@@ -70,9 +70,10 @@ public class SecurityController {
     }
 
     @PostMapping("/change-password")
-    @Operation(summary = "Şifre değiştir; mevcut şifre hatalıysa 400 INVALID_PASSWORD")
+    @Operation(summary = "Şifre değiştir ve diğer oturumları kapat; mevcut şifre hatalıysa 400 INVALID_PASSWORD")
     public ResponseEntity<BaseResponseDto<String>> changePassword(@Valid @RequestBody ChangePasswordDto request) {
-        securityService.changePassword(currentUserService.requireUserId(), request);
+        AuthenticatedUser caller = currentUserService.require();
+        securityService.changePassword(caller.id(), caller.jti(), request);
         return ApiResponses.ok("Password changed successfully", "Password changed successfully");
     }
 

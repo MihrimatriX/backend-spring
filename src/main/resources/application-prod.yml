@@ -7,7 +7,15 @@ server:
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json
     min-response-size: 1024
 
+jwt:
+  # Boş veya depodaki örnek anahtarla uygulama başlamaz
+  secret: ${JWT_SECRET:}
+  require-private-secret: true
+
 app:
+  auth:
+    # Üretimde varsayılan yönetici yok
+    admin-emails: ${ADMIN_EMAILS:}
   integration:
     redis: true
   messaging:
@@ -19,9 +27,11 @@ spring:
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ecommerce}
     username: ${DB_USERNAME:ecommerce_user}
-    password: ${DB_PASSWORD:secure_password}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
+      # Aşağıdaki provider_disables_autocommit bunu şart koşar; aksi halde ilk commit'te uygulama çöker
+      auto-commit: false
       maximum-pool-size: ${DB_POOL_MAX:20}
       minimum-idle: ${DB_POOL_MIN:5}
       connection-timeout: 20000
@@ -119,7 +129,7 @@ management:
     redis:
       enabled: true
     rabbit:
-      enabled: true
+      enabled: ${MESSAGING_ENABLED:true}
     livenessstate:
       enabled: true
     readinessstate:
