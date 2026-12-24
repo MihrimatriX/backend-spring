@@ -57,7 +57,11 @@ Profil `SPRING_PROFILES_ACTIVE` ile seçilir: `dev` (varsayılan), `docker` veya
 | `ADMIN_EMAILS` | Yönetici rolü alacak e-postalar (hesap doğrulanmışsa) | `admin@example.com,manager@shop.demo`; `prod`'da boş |
 | `ADMIN_PASSWORD` | Doluysa `ADMIN_EMAILS` hesapları açılışta bu şifreyle oluşturulur (en az 12 karakter); var olan doğrulanmış hesaba dokunmaz | |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | Nginx gibi bir ters vekil arkasında `native` yapın; yoksa istek sınırı tüm kullanıcıları tek IP sayar | `none` |
-| `RATE_LIMIT` | IP başına dakikalık istek sınırı (0 kapatır) | `300` |
+| `RATE_LIMIT` | IP başına dakikalık istek sınırı (0 kapatır) | `300`; `prod`'da `1000` |
+| `AUTH_RATE_LIMIT` | Kayıt, giriş, şifre sıfırlama ve e-posta doğrulama uçlarının toplam sınırı (0 kapatır) | `30` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Şifre sıfırlama ve e-posta doğrulama kodlarını gönderen sunucu. `prod`'da boşsa bu uçlar 503 `EMAIL_UNAVAILABLE` döner; `dev` ve `docker`'da kod loga yazılır | boş, `587` |
+| `EMAIL_FROM`, `EMAIL_FROM_NAME` | Gönderen adresi (`SMTP_HOST` doluysa zorunlu) ve adı | boş, `PazarKapısı` |
+| `SMTP_STARTTLS` | Şifreli bağlantı şartı; yalnızca yerel test sunucusunda `false` yapın | `true` |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL bağlantısı (`prod`; `DB_PASSWORD` zorunlu) | |
 | `RABBITMQ_HOST`, `MESSAGING_ENABLED` | `prod` RabbitMQ bekler; kullanmıyorsanız `MESSAGING_ENABLED=false` | `localhost`, `true` |
 
