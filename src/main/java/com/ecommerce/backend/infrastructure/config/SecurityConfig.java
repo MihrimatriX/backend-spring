@@ -63,6 +63,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger", "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/api/test/**", "/api/health", "/api/health/**", "/api/metrics",
                                 "/api/metrics/**").permitAll()
+                        .requestMatchers("/api/auth/request-email-verification").authenticated()
                         .requestMatchers("/api/auth/**").permitAll()
                         // Yönetici
                         .requestMatchers(HttpMethod.GET, "/api/order/admin").hasRole(ADMIN)

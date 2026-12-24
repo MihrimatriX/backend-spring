@@ -70,6 +70,16 @@ ALLOWED_ORIGINS=http://localhost:3000,http://localhost:8080
 
 # Rate limiting: requests per minute per client IP (0 disables it)
 RATE_LIMIT=1000
+# Separate, stricter limit shared by register, login, password reset and email verification
+AUTH_RATE_LIMIT=30
+
+# Outgoing email (STARTTLS, usually port 587). Without SMTP_HOST, password reset and
+# email verification answer 503 EMAIL_UNAVAILABLE. EMAIL_FROM is required with SMTP_HOST.
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USERNAME=<user>
+SMTP_PASSWORD=<password>
+EMAIL_FROM=no-reply@example.com
 
 # Set this only behind a reverse proxy that overwrites or appends X-Forwarded-For.
 # Without it every user behind the proxy shares one rate limit.

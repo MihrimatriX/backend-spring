@@ -172,6 +172,25 @@ async function run(base, outFile) {
   check("jwt.adminRole", pa.role === "Admin", `role=${JSON.stringify(pa.role)}`);
   check("auth.role", login?.data?.role === "User" && adminLogin?.data?.role === "Admin", `role=${login?.data?.role}/${adminLogin?.data?.role}`);
 
+  // Kodun kendisi yalnızca e-postada olduğu için burada geçersiz kod ve cevap biçimi sınanır.
+  const forgotKnown = await call("auth.forgotPassword", "POST", "/api/auth/forgot-password", { body: { email } });
+  const forgotUnknown = await call("auth.forgotPassword.unknown", "POST", "/api/auth/forgot-password", {
+    body: { email: `yok.${email}` },
+  });
+  check("auth.forgotPassword.sameAnswer", forgotKnown?.message === forgotUnknown?.message && forgotKnown?.data === forgotUnknown?.data,
+    `${forgotKnown?.message} / ${forgotUnknown?.message}`);
+  await call("auth.resetPassword.badToken", "POST", "/api/auth/reset-password", {
+    body: { email, token: "gecersiz", newPassword: password, confirmPassword: password },
+    expect: 400,
+  });
+  await call("auth.resetPassword.mismatch", "POST", "/api/auth/reset-password", {
+    body: { email, token: "gecersiz", newPassword: password, confirmPassword: "baska-sifre" },
+    expect: 400,
+  });
+  await call("auth.requestVerification", "POST", "/api/auth/request-email-verification", { token });
+  await call("auth.requestVerification.anonymous", "POST", "/api/auth/request-email-verification", { expect: 401 });
+  await call("auth.verifyEmail.badToken", "POST", "/api/auth/verify-email", { body: { email, token: "gecersiz" }, expect: 400 });
+
   // ---- Yetki hataları
   await call("auth.missingToken", "GET", "/api/cart", { expect: 401 });
   await call("auth.badToken", "GET", "/api/cart", { token: "abc.def.ghi", expect: 401 });

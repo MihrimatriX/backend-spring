@@ -13,10 +13,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
-
 /**
  * {@code ADMIN_EMAILS} listesindeki yönetici hesaplarını {@code ADMIN_PASSWORD} ile açar. Doğrulanmış hesaba
  * dokunmaz. Aynı adresi daha önce başkası kaydettiyse (doğrulanmamış hesap) şifreyi değiştirip oturumlarını kapatır.
@@ -63,8 +59,7 @@ public class AdminAccountInitializer implements ApplicationRunner {
             user.setLastName("User");
         } else {
             log.warn("Doğrulanmamış hesap yönetici olarak devralındı: id={}", user.getId());
-            user.setTokensRevokedAt(LocalDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS));
-            user.setRevokeExceptJti(null);
+            user.revokeTokens(null);
         }
         user.setPassword(passwordEncoder.encode(password));
         user.setIsEmailVerified(true);

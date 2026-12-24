@@ -64,6 +64,7 @@ Zarfsız uçlar: `/api/test/*`, `/api/health*`, `/api/metrics*`, `/health`, `/ac
 | 409 | `EMAIL_TAKEN`, `CONFLICT`, `IDEMPOTENCY_CONFLICT` | Çakışma | |
 | 429 | `RATE_LIMITED` | IP başına dakikalık limit aşıldı (`Retry-After` başlığı); giriş kilidi (§4.1) | `"Çok fazla istek. Lütfen biraz sonra tekrar deneyin."` |
 | 500 | `INTERNAL_ERROR` | Beklenmeyen hata | `"Beklenmeyen bir hata oluştu. Destek için traceId değerini iletin."` |
+| 503 | `EMAIL_UNAVAILABLE` | Kurulumda e-posta gönderimi yok (§5.7) | `"E-posta gönderimi şu anda kullanılamıyor. Lütfen destek ile iletişime geçin."` |
 
 Kaynak bulunamadı kodları: `PRODUCT_NOT_FOUND, CATEGORY_NOT_FOUND, SUBCATEGORY_NOT_FOUND, CAMPAIGN_NOT_FOUND, ADDRESS_NOT_FOUND, PAYMENT_METHOD_NOT_FOUND, ORDER_NOT_FOUND, REVIEW_NOT_FOUND, NOTIFICATION_NOT_FOUND, ARTICLE_NOT_FOUND, USER_NOT_FOUND`.
 
@@ -81,7 +82,7 @@ Kaynak bulunamadı kodları: `PRODUCT_NOT_FOUND, CATEGORY_NOT_FOUND, SUBCATEGORY
 - **Korelasyon:** `X-Correlation-Id` (istekte gelirse — en fazla 128 karakter, `[A-Za-z0-9._:-]` — aynen kullanılır, yoksa üretilir) cevapta geri döner; CORS ile `Expose`edilir.
 - **Güvenlik başlıkları:** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: geolocation=(), microphone=(), camera=()`; HSTS yalnızca HTTPS isteklerinde.
 - **CORS:** izinli origin listesi yapılandırmadan (`Cors:AllowedOrigins` / `ALLOWED_ORIGINS`), varsayılan `http://localhost:3000, http://localhost:5173, http://127.0.0.1:5173, http://localhost:8080`; metotlar `GET, POST, PUT, DELETE, OPTIONS`; tüm başlıklar; credentials açık.
-- **Hız limiti:** IP başına sabit pencere, varsayılan **dakikada 300 istek** (yapılandırılabilir; 0 = kapalı). `/health`, `/actuator/*`, `/api/health*`, `/api/metrics*`, Swagger muaftır. `X-Forwarded-For` yalnızca güvenilen vekilden kabul edilir (Spring: ters vekil arkasında `SERVER_FORWARD_HEADERS_STRATEGY=native`).
+- **Hız limiti:** IP başına sabit pencere, varsayılan **dakikada 300 istek** (yapılandırılabilir; 0 = kapalı). `/api/auth/*` uçlarının (`logout` hariç) ayrıca ortak ve daha sıkı bir limiti vardır: **dakikada 30** (.NET `RateLimit:AuthRequestsPerMinute`, Spring `AUTH_RATE_LIMIT`). `/health`, `/actuator/*`, `/api/health*`, `/api/metrics*`, Swagger muaftır. `X-Forwarded-For` yalnızca güvenilen vekilden kabul edilir (Spring: ters vekil arkasında `SERVER_FORWARD_HEADERS_STRATEGY=native`).
 
 ---
 
@@ -101,7 +102,7 @@ Kaynak bulunamadı kodları: `PRODUCT_NOT_FOUND, CATEGORY_NOT_FOUND, SUBCATEGORY
 | `aud` | `EcommerceUsers` (yapılandırılabilir) |
 
 - Varsayılan geliştirme anahtarı ikisinde aynıdır (`mySecretKeyThatIsAtLeast256BitsLongForJWTTokenSecurity`); üretimde ortam değişkeniyle değiştirilmelidir (.NET `Jwt__Key`, Spring `JWT_SECRET`).
-- **Rol:** e-posta yapılandırmadaki yönetici listesinde **ve doğrulanmış** ise `Admin` (.NET `Auth:AdminEmails`, Spring `app.auth.admin-emails`; geliştirmede `admin@example.com, manager@shop.demo`, Spring `prod` profilinde boş), değilse `User`. Listedeki adresle kaydolan kullanıcı `User` başlar. Spring'de e-posta doğrulama ucu olmadığı için yönetici hesapları başlangıçta `ADMIN_PASSWORD` ile açılır.
+- **Rol:** e-posta yapılandırmadaki yönetici listesinde **ve doğrulanmış** ise `Admin` (.NET `Auth:AdminEmails`, Spring `app.auth.admin-emails`; geliştirmede `admin@example.com, manager@shop.demo`, Spring `prod` profilinde boş), değilse `User`. Listedeki adresle kaydolan kullanıcı `User` başlar, e-postasını doğrulayınca `Admin` olur. Spring'de yönetici hesapları ayrıca başlangıçta `ADMIN_PASSWORD` ile açılabilir.
 - Token doğrulanırken kullanıcının hâlâ aktif olduğu ve token'ın `logout-all-devices` ile iptal edilmediği kontrol edilir (§5.6).
 - E-postalar **küçük harfe çevrilip kırpılarak** saklanır ve karşılaştırılır.
 
@@ -182,6 +183,10 @@ Yetki sütunu: **Anonim**, **Kullanıcı** (geçerli JWT), **Admin** (`role=Admi
 | POST | `/register` | Anonim | `{email, password(≥6), firstName, lastName, phoneNumber?, address?, city?, postalCode?}` | 201 `AuthResponse`, msg `User registered successfully` | 409 `EMAIL_TAKEN` "Email is already taken"; 400 `VALIDATION_ERROR` |
 | POST | `/login` | Anonim | `{email, password}` | 200 `AuthResponse`, msg `Login successful` | 401 `INVALID_CREDENTIALS`; 400 `VALIDATION_ERROR` |
 | POST | `/logout` | Anonim/Kullanıcı | – | 200 data `"Logout successful"` | – |
+| POST | `/forgot-password` | Anonim | `{email}` | 200 data ve msg `If an account exists for this email, a password reset link has been sent.` (hesap yoksa da aynı) | 503 `EMAIL_UNAVAILABLE`; 400 `VALIDATION_ERROR` |
+| POST | `/reset-password` | Anonim | `{email, token, newPassword(6–72), confirmPassword}` | 200 data ve msg `Password has been reset successfully`; tüm oturumlar kapanır (§5.6) | 400 `INVALID_TOKEN` "Invalid or expired reset token."; 400 `VALIDATION_ERROR` (şifreler eşleşmezse `errors.confirmPassword`) |
+| POST | `/request-email-verification` | Kullanıcı | – | 200 data ve msg `Verification email sent`; zaten doğrulanmışsa `Email is already verified` | 503 `EMAIL_UNAVAILABLE` |
+| POST | `/verify-email` | Anonim | `{email, token}` | 200 data ve msg `Email verified successfully` | 400 `INVALID_TOKEN` "Invalid or expired verification token."; 400 `VALIDATION_ERROR` |
 
 Giriş denemeleri (başarılı ve, kullanıcı varsa, başarısız) `LoginHistory`'ye IP ve User-Agent ile yazılır. Son 15 dakikadaki son 5 denemenin hepsi başarısızsa doğru şifreyle bile 429 `RATE_LIMITED` "Too many failed login attempts. Try again later." döner; kilitliyken yapılan denemeler kaydedilmez.
 
@@ -323,7 +328,7 @@ Sistem bildirimleri (Type `Order`, actionUrl `/orders/{id}`):
 | GET | `/settings` | `SecuritySettings` (kalıcı; ilk okumada varsayılanlar `true,false,true,false,30`) |
 | PUT | `/settings` | `SecuritySettings` gövdesi kaydedilir → 200 `SecuritySettings` |
 | POST | `/change-password` | `{currentPassword, newPassword(6..100), confirmPassword}` → 200 data `"Password changed successfully"`; çağıran token hariç diğer oturumlar kapanır (§5.6). Eşleşmezse 400 `VALIDATION_ERROR` "New password and confirm password do not match"; mevcut şifre hatalı → 400 `INVALID_PASSWORD` "Current password is incorrect" |
-| POST | `/update-email` | `{newEmail, currentPassword}` → 200 data `"Email updated successfully"`; şifre hatalı → 400 `INVALID_PASSWORD`; e-posta kullanımda → 400 `EMAIL_TAKEN` "Email address is already in use". `isEmailVerified` false olur. |
+| POST | `/update-email` | `{newEmail, currentPassword}` → 200 data `"Email updated successfully"`; şifre hatalı → 400 `INVALID_PASSWORD`; e-posta kullanımda → 400 `EMAIL_TAKEN` "Email address is already in use". Adres değiştiyse `isEmailVerified` false olur ve yeni adrese doğrulama kodu gönderilir (§5.7). |
 | POST | `/logout-all-devices` | Çağıran token **hariç** kullanıcının diğer tüm token'larını geçersiz kılar → 200 data `"All devices logged out successfully"` |
 | POST | `/enable-2fa`, `/disable-2fa` | Şifre doğrulayan taslak uçlar (`{password}`, `{password, verificationCode}`); 2FA henüz uygulanmadı |
 
@@ -407,8 +412,16 @@ Sırasıyla:
 - Açık/kapalı: .NET `Checkout:DemoFulfillmentEnabled`, Spring `app.ecommerce.demo-fulfillment-enabled` (geliştirmede açık, üretimde kapalı).
 - Açıksa `Pending/Processing/Shipped` siparişlerde `demoNextAction = "DEMO_ADVANCE_FULFILLMENT"`, aksi `null`.
 
-### 5.6 Oturum iptali (`logout-all-devices`, `change-password`)
+### 5.6 Oturum iptali (`logout-all-devices`, `change-password`, `reset-password`)
 - Kullanıcıya iptal zamanı (`tokensRevokedAt`, saniye hassasiyetinde) ve çağıran token'ın `jti` değeri (`revokeExceptJti`) yazılır. Doğrulamada token'ın `iat` değeri bu zamana **eşit veya daha eski** ise ve `jti` istisna değilse 401 `UNAUTHORIZED`. Pasif kullanıcıların token'ları da 401 alır.
+- `reset-password` istisna bırakmaz (`revokeExceptJti = null`).
+
+### 5.7 E-postayla gönderilen kodlar
+- Kod 32 rastgele baytın base64url yazımıdır; veritabanında yalnızca `SHA-256("{e-posta}:{kod}")` saklanır. Bu yüzden kod gönderildiği adrese bağlıdır: hesap e-postası değişirse eski adrese giden kod işe yaramaz.
+- Şifre sıfırlama kodu 1 saat, doğrulama kodu 24 saat geçerlidir. Her kod tek kullanımlıktır ve aynı amaçla istenen yeni kod öncekini geçersiz kılar.
+- Kayıt ve `update-email` doğrulama kodunu kendiliğinden gönderir; e-posta gönderilemeyen kurulumda sessizce atlanır.
+- E-posta istekten sonra arka planda gider. Gönderilemezse 2, 10 ve 30 saniye sonra yeniden denenir; hata, uç noktanın cevabını değiştirmez. Kuyruk bellektedir: uygulama kapanırsa bekleyen kodlar kaybolur ve kullanıcı yeni kod ister.
+- SMTP ayarlı değilse (.NET `Email:SmtpHost`, Spring `SMTP_HOST`) üretimde `forgot-password` ve `request-email-verification` 503 `EMAIL_UNAVAILABLE` döner. Geliştirmede e-posta, içindeki kodla birlikte loga yazılır (Spring'de `docker` profilinde de).
 
 ---
 

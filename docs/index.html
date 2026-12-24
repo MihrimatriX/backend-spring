@@ -211,7 +211,7 @@ src/main/resources/db/migration/   Flyway göçleri (V1–V15)</pre>
           <table>
             <thead><tr><th>Yol</th><th>Ne yapar</th><th>Erişim</th></tr></thead>
             <tbody>
-              <tr><td><code>/api/auth</code></td><td>Kayıt, giriş, çıkış</td><td>Herkes</td></tr>
+              <tr><td><code>/api/auth</code></td><td>Kayıt, giriş, çıkış, şifre sıfırlama, e-posta doğrulama</td><td>Herkes</td></tr>
               <tr><td><code>/api/product</code></td><td>Filtreli ve sayfalı liste, arama, öne çıkanlar, indirimdekiler</td><td>Okuma herkese, yazma yöneticiye</td></tr>
               <tr><td><code>/api/category</code>, <code>/api/subcategory</code></td><td>Katalog ağacı</td><td>Okuma herkese, yazma yöneticiye</td></tr>
               <tr><td><code>/api/campaign</code></td><td>Vitrin kampanyaları, şu an yayında olanlar</td><td>Okuma herkese, yazma yöneticiye</td></tr>
@@ -251,7 +251,9 @@ src/main/resources/db/migration/   Flyway göçleri (V1–V15)</pre>
               <tr><td><code>ALLOWED_ORIGINS</code></td><td>CORS'a izin verilen ön yüz adresleri</td><td><code>localhost:3000</code>, <code>:5173</code>, <code>:8080</code></td></tr>
               <tr><td><code>ADMIN_EMAILS</code></td><td>Yönetici rolü alacak e-postalar (hesap doğrulanmışsa)</td><td><code>admin@example.com</code>, <code>manager@shop.demo</code>; <code>prod</code>'da boş</td></tr>
               <tr><td><code>ADMIN_PASSWORD</code></td><td>Doluysa yönetici hesapları açılışta bu şifreyle oluşturulur</td><td>Boş</td></tr>
-              <tr><td><code>RATE_LIMIT</code></td><td>IP başına dakikalık istek sınırı (0 kapatır)</td><td>300</td></tr>
+              <tr><td><code>RATE_LIMIT</code></td><td>IP başına dakikalık istek sınırı (0 kapatır)</td><td>300; <code>prod</code>'da 1000</td></tr>
+              <tr><td><code>AUTH_RATE_LIMIT</code></td><td>Kayıt, giriş, şifre sıfırlama ve e-posta doğrulama uçlarının toplam sınırı</td><td>30</td></tr>
+              <tr><td><code>SMTP_HOST</code>, <code>SMTP_USERNAME</code>, <code>SMTP_PASSWORD</code>, <code>EMAIL_FROM</code></td><td>Şifre sıfırlama ve e-posta doğrulama kodlarını gönderen sunucu</td><td>Boş; <code>dev</code> ve <code>docker</code>'da kod loga yazılır</td></tr>
               <tr><td><code>DB_HOST</code>, <code>DB_NAME</code>, <code>DB_USERNAME</code>, <code>DB_PASSWORD</code></td><td>PostgreSQL bağlantısı</td><td>Profile göre</td></tr>
             </tbody>
           </table>

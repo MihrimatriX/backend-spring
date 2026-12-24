@@ -3,22 +3,16 @@ package com.ecommerce.backend.integration;
 import com.ecommerce.backend.domain.entity.User;
 import com.ecommerce.backend.infrastructure.data.AdminAccountInitializer;
 import com.ecommerce.backend.infrastructure.repository.UserRepository;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /** Yönetici rolü, giriş kilidi ve şifre değişiminde oturum iptali; gerçek güvenlik zinciriyle. */
 @SpringBootTest(properties = {
@@ -28,14 +22,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class AccountSecurityIntegrationTest {
+class AccountSecurityIntegrationTest extends AuthApiTestSupport {
 
     static final String ADMIN_PASSWORD = "baslangic-sifresi-1";
 
-    @Autowired
-    private MockMvc mockMvc;
-    @Autowired
-    private ObjectMapper objectMapper;
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -43,32 +33,31 @@ class AccountSecurityIntegrationTest {
 
     @Test
     void configuredAdminCanSignInWithBootstrapPassword() throws Exception {
-        JsonNode login = login("root@firma.test", ADMIN_PASSWORD).body();
+        Response login = login("root@firma.test", ADMIN_PASSWORD);
 
-        assertThat(login.at("/data/role").asText()).isEqualTo("Admin");
-        assertThat(adminOrdersStatus(login.at("/data/token").asText())).isEqualTo(200);
+        assertThat(login.role()).isEqualTo("Admin");
+        assertThat(adminOrdersStatus(login.token())).isEqualTo(200);
     }
 
     @Test
     void registeringAdminEmailDoesNotGrantAdmin_andBootstrapReclaimsTheAccount() throws Exception {
         // "late" adresi listede ama hesabı yok: başlangıçtan sonra bir yabancı kaydediyor.
         userRepository.findFirstByEmailIgnoreCase("late@firma.test").ifPresent(userRepository::delete);
-        JsonNode stranger = register("late@firma.test", "yabanci-sifre");
-        String strangerToken = stranger.at("/data/token").asText();
+        Response stranger = register("late@firma.test", "yabanci-sifre");
 
-        assertThat(stranger.at("/data/role").asText()).isEqualTo("User");
-        assertThat(adminOrdersStatus(strangerToken)).isEqualTo(403);
+        assertThat(stranger.role()).isEqualTo("User");
+        assertThat(adminOrdersStatus(stranger.token())).isEqualTo(403);
 
         adminAccountInitializer.run(null);
 
-        assertThat(adminOrdersStatus(strangerToken)).isEqualTo(401);
+        assertThat(adminOrdersStatus(stranger.token())).isEqualTo(401);
         assertThat(login("late@firma.test", "yabanci-sifre").status()).isEqualTo(401);
-        assertThat(login("late@firma.test", ADMIN_PASSWORD).body().at("/data/role").asText()).isEqualTo("Admin");
+        assertThat(login("late@firma.test", ADMIN_PASSWORD).role()).isEqualTo("Admin");
     }
 
     @Test
     void adminTokenLosesAccessWhenTheAccountIsNoLongerVerified() throws Exception {
-        String token = login("root@firma.test", ADMIN_PASSWORD).body().at("/data/token").asText();
+        String token = login("root@firma.test", ADMIN_PASSWORD).token();
         setVerified("root@firma.test", false);
         try {
             assertThat(adminOrdersStatus(token)).isEqualTo(403);
@@ -87,7 +76,7 @@ class AccountSecurityIntegrationTest {
         Response locked = login("kilit@example.com", "dogru-sifre");
 
         assertThat(locked.status()).isEqualTo(429);
-        assertThat(locked.body().at("/errorCode").asText()).isEqualTo("RATE_LIMITED");
+        assertThat(locked.errorCode()).isEqualTo("RATE_LIMITED");
     }
 
     @Test
@@ -103,10 +92,10 @@ class AccountSecurityIntegrationTest {
 
     @Test
     void changingPasswordClosesOtherSessionsOnly() throws Exception {
-        String other = register("oturum@example.com", "eski-sifre").at("/data/token").asText();
-        String caller = login("oturum@example.com", "eski-sifre").body().at("/data/token").asText();
+        String other = register("oturum@example.com", "eski-sifre").token();
+        String caller = login("oturum@example.com", "eski-sifre").token();
 
-        Response changed = send(post("/api/security/change-password").header("Authorization", "Bearer " + caller),
+        Response changed = postJson("/api/security/change-password", caller,
                 Map.of("currentPassword", "eski-sifre", "newPassword", "yeni-sifre", "confirmPassword", "yeni-sifre"));
 
         assertThat(changed.status()).isEqualTo(200);
@@ -114,37 +103,19 @@ class AccountSecurityIntegrationTest {
         assertThat(ordersStatus(caller)).isEqualTo(200);
     }
 
-    private record Response(int status, JsonNode body) {
-    }
+    @Test
+    void withoutSmtpCodesAreReportedAsUnavailable() throws Exception {
+        String token = register("smtpsiz@example.com", "dogru-sifre").token();
 
-    private Response send(MockHttpServletRequestBuilder request, Object body) throws Exception {
-        var response = mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(body))).andReturn().getResponse();
-        return new Response(response.getStatus(), objectMapper.readTree(response.getContentAsByteArray()));
-    }
+        List<Response> responses = List.of(
+                postJson("/api/auth/forgot-password", Map.of("email", "smtpsiz@example.com")),
+                postJson("/api/auth/forgot-password", Map.of("email", "kayitsiz@example.com")),
+                postJson("/api/auth/request-email-verification", token, Map.of()));
 
-    private Response login(String email, String password) throws Exception {
-        return send(post("/api/auth/login"), Map.of("email", email, "password", password));
-    }
-
-    private JsonNode register(String email, String password) throws Exception {
-        Response response = send(post("/api/auth/register"),
-                Map.of("email", email, "password", password, "firstName", "Ad", "lastName", "Soyad"));
-        assertThat(response.status()).isEqualTo(201);
-        return response.body();
-    }
-
-    private int adminOrdersStatus(String token) throws Exception {
-        return getStatus("/api/order/admin", token);
-    }
-
-    private int ordersStatus(String token) throws Exception {
-        return getStatus("/api/order", token);
-    }
-
-    private int getStatus(String path, String token) throws Exception {
-        return mockMvc.perform(get(path).header("Authorization", "Bearer " + token)).andReturn().getResponse()
-                .getStatus();
+        assertThat(responses).allSatisfy(response -> {
+            assertThat(response.status()).isEqualTo(503);
+            assertThat(response.errorCode()).isEqualTo("EMAIL_UNAVAILABLE");
+        });
     }
 
     private void setVerified(String email, boolean verified) {

@@ -62,12 +62,12 @@
    "description": "Kullanıcı ve gizlilik ayarları"
   },
   {
-   "name": "Help & Support",
-   "description": "Yardım makaleleri, SSS, iletişim ve destek talepleri"
+   "name": "Auth",
+   "description": "Kayıt, giriş, çıkış, şifre sıfırlama, e-posta doğrulama"
   },
   {
-   "name": "Auth",
-   "description": "Kayıt, giriş, çıkış"
+   "name": "Help & Support",
+   "description": "Yardım makaleleri, SSS, iletişim ve destek talepleri"
   },
   {
    "name": "Security",
@@ -1462,7 +1462,7 @@
     "tags": [
      "Security"
     ],
-    "summary": "Şifre değiştir; mevcut şifre hatalıysa 400 INVALID_PASSWORD",
+    "summary": "Şifre değiştir ve diğer oturumları kapat; mevcut şifre hatalıysa 400 INVALID_PASSWORD",
     "operationId": "changePassword",
     "requestBody": {
      "content": {
@@ -2192,6 +2192,89 @@
     }
    }
   },
+  "/api/auth/verify-email": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "E-postayı kodla doğrular; geçersiz kodda 400 INVALID_TOKEN",
+    "operationId": "verifyEmail",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VerifyEmailRequestDto"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/BaseResponseDtoString"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/reset-password": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "Kodla yeni şifre belirler ve tüm oturumları kapatır; geçersiz kodda 400 INVALID_TOKEN",
+    "operationId": "resetPassword",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ResetPasswordRequestDto"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/BaseResponseDtoString"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/request-email-verification": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "Oturum açmış kullanıcıya doğrulama kodu gönderir",
+    "operationId": "requestEmailVerification",
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/BaseResponseDtoString"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/auth/register": {
    "post": {
     "tags": [
@@ -2268,6 +2351,37 @@
        "*/*": {
         "schema": {
          "$ref": "#/components/schemas/BaseResponseDtoAuthResponseDto"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/auth/forgot-password": {
+   "post": {
+    "tags": [
+     "Auth"
+    ],
+    "summary": "Sıfırlama kodunu e-postayla gönderir; hesap yoksa da aynı cevap döner",
+    "operationId": "forgotPassword",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ForgotPasswordRequestDto"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "*/*": {
+        "schema": {
+         "$ref": "#/components/schemas/BaseResponseDtoString"
         }
        }
       }
@@ -5916,6 +6030,54 @@
      }
     }
    },
+   "VerifyEmailRequestDto": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 0
+     },
+     "token": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 0
+     }
+    },
+    "required": [
+     "email",
+     "token"
+    ]
+   },
+   "ResetPasswordRequestDto": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 0
+     },
+     "token": {
+      "type": "string",
+      "maxLength": 512,
+      "minLength": 0
+     },
+     "newPassword": {
+      "type": "string",
+      "maxLength": 72,
+      "minLength": 6
+     },
+     "confirmPassword": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "confirmPassword",
+     "email",
+     "newPassword",
+     "token"
+    ]
+   },
    "RegisterRequestDto": {
     "type": "object",
     "properties": {
@@ -6028,6 +6190,19 @@
     "required": [
      "email",
      "password"
+    ]
+   },
+   "ForgotPasswordRequestDto": {
+    "type": "object",
+    "properties": {
+     "email": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 0
+     }
+    },
+    "required": [
+     "email"
     ]
    },
    "CreateAddressDto": {

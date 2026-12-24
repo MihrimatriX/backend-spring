@@ -9,6 +9,21 @@ spring:
     default-property-inclusion: always
     deserialization:
       fail-on-unknown-properties: false
+  # Şifre sıfırlama ve e-posta doğrulama kodları. SMTP_HOST boşsa e-posta gönderilmez (bkz. app.email)
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      # Sunucu şifreli bağlantı sunmuyorsa kullanıcı adı ve şifre düz metin gönderilmez
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
+      mail.smtp.ssl.checkserveridentity: true
+      # Varsayılan süre sınırsızdır
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 server:
   error:
@@ -39,6 +54,14 @@ app:
   # IP başına dakikalık istek limiti; 0 = kapalı
   rate-limit:
     permit-per-minute: ${RATE_LIMIT:300}
+    # Kayıt, giriş, şifre sıfırlama ve e-posta doğrulama uçları
+    auth-permit-per-minute: ${AUTH_RATE_LIMIT:30}
+  email:
+    from-address: ${EMAIL_FROM:}
+    from-name: ${EMAIL_FROM_NAME:PazarKapısı}
+    # SMTP yokken e-postayı (içindeki kodla birlikte) loga yaz; yalnızca dev/docker'da açık.
+    # Kapalıyken ve SMTP yokken ilgili uçlar 503 EMAIL_UNAVAILABLE döner.
+    log-when-unconfigured: false
   # Hata cevaplarında "error" alanına teknik ayrıntı yaz (yalnızca geliştirme)
   expose-error-details: false
 
@@ -88,6 +111,9 @@ management:
       probes:
         enabled: true
   health:
+    # SMTP kesintisi yalnızca e-postaları geciktirir; uygulamayı "DOWN" göstermesin
+    mail:
+      enabled: false
     livenessstate:
       enabled: true
     readinessstate:

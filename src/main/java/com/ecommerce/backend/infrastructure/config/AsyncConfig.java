@@ -30,22 +30,6 @@ public class AsyncConfig {
         return executor;
     }
 
-    @Bean(name = "emailExecutor")
-    public Executor emailExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(5);
-        executor.setQueueCapacity(50);
-        executor.setThreadNamePrefix("Email-");
-        executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(30);
-        executor.initialize();
-
-        log.info("Email task executor configured with core pool size: {}, max pool size: {}",
-                executor.getCorePoolSize(), executor.getMaxPoolSize());
-
-        return executor;
-    }
 
     @Bean(name = "notificationExecutor")
     public Executor notificationExecutor() {

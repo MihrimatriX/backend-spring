@@ -10,6 +10,8 @@ app:
   ecommerce:
     demo-fulfillment-enabled: true
     demo-accounts-enabled: true
+  email:
+    log-when-unconfigured: true
   expose-error-details: true
 
 spring:
